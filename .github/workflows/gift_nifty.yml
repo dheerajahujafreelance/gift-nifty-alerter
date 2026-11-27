@@ -1,0 +1,32 @@
+name: GIFT Nifty Alert
+
+on:
+#  schedule:
+    # Runs every 15 minutes. Adjust as needed.
+    # Cron format: minute hour day-of-month month day-of-week
+#    - cron: '*/15 * * * *'
+ 
+  workflow_dispatch: # Allows you to run it manually from the Actions tab
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run script
+        env:
+          # These map the GitHub Secrets to the environment variables used in main.py
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python main.py
