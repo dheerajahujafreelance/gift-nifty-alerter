@@ -5,8 +5,8 @@ from bs4 import BeautifulSoup
 from curl_cffi import requests as cffi_requests
 
 # --- Configuration from GitHub Secrets ---
-TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN")
-TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN").strip()
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID").strip()
 URL = "https://www.moneycontrol.com/live-index/gift-nifty?symbol=in;gsx"
 
 def fetch_gift_nifty():
@@ -47,16 +47,24 @@ def send_telegram_alert(message):
     if not TELEGRAM_TOKEN or not TELEGRAM_CHAT_ID:
         print("Telegram credentials missing.")
         return
-    
+
+    # Basic sanity check: bot tokens look like 123456789:AAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+    if ":" not in TELEGRAM_TOKEN or "\n" in TELEGRAM_TOKEN:
+        print(f"Invalid TELEGRAM_TOKEN format (len={len(TELEGRAM_TOKEN)}). "
+              "Check for trailing whitespace/newline in GitHub Secrets.")
+        return
+
     api_url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
     payload = {
         "chat_id": TELEGRAM_CHAT_ID,
         "text": message,
         "parse_mode": "HTML"
     }
-    
+
     try:
         resp = requests.post(api_url, json=payload, timeout=10)
+        if resp.status_code != 200:
+            print(f"Telegram API error {resp.status_code}: {resp.text}")
         resp.raise_for_status()
         print("Telegram alert sent successfully.")
     except Exception as e:
