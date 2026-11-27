@@ -9,35 +9,26 @@ TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN").strip()
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID").strip()
 URL = "https://www.moneycontrol.com/live-index/gift-nifty?symbol=in;gsx"
 
+
 def fetch_gift_nifty():
-    """Fetches the GIFT Nifty value from Moneycontrol."""
+    """Fetches the GIFT Nifty value from Moneycontrol's hidden input field."""
     try:
-        # Use curl_cffi with Chrome impersonation to bypass CDN blocks
         session = cffi_requests.Session(impersonate="chrome")
         response = session.get(URL, timeout=30)
         response.raise_for_status()
-        
+
         soup = BeautifulSoup(response.text, "html.parser")
-        
-        # --- Extraction Logic ---
-        # Moneycontrol structures can change. We look for the main price display.
-        # This tries a few common selectors used for the index value.
-        price_element = soup.select_one("div.inprice1") or soup.select_one("span#inp_price") or soup.find("div", class_="pcstksper")
-        
-        if price_element:
-            return price_element.get_text(strip=True)
-        
-        # Fallback: Look for the price near the header
-        # Sometimes the value is in a specific span near the title
-        header = soup.find("h1")
-        if header:
-            # Look for numeric patterns in the surrounding text
-            # This is a generic fallback if specific IDs fail
-            text = soup.get_text()
-            match = re.search(r'GIFT NIFTY\s*([\d,]+\.\d+)', text)
-            if match:
-                return match.group(1)
-                
+
+        # Primary target: hidden input with id="spotValue"
+        price_input = soup.select_one("input#spotValue")
+        if price_input and price_input.get("value"):
+            return price_input["value"].strip()
+
+        # Fallback: look for any hidden input whose id contains 'spotValue'
+        for inp in soup.find_all("input", {"type": "hidden"}):
+            if "spotValue" in (inp.get("id") or ""):
+                return inp["value"].strip()
+
         return "Price element not found (HTML structure may have changed)"
     except Exception as e:
         return f"Error fetching data: {str(e)}"
