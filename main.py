@@ -11,27 +11,22 @@ URL = "https://www.moneycontrol.com/live-index/gift-nifty?symbol=in;gsx"
 
 
 def fetch_gift_nifty():
-    """Fetches the GIFT Nifty value from Moneycontrol's hidden input field."""
-    try:
-        session = cffi_requests.Session(impersonate="chrome")
-        response = session.get(URL, timeout=30)
-        response.raise_for_status()
+    session = cffi_requests.Session(impersonate="chrome")
+    response = session.get(URL, timeout=30)
+    response.raise_for_status()
+    soup = BeautifulSoup(response.text, "html.parser")
 
-        soup = BeautifulSoup(response.text, "html.parser")
+    # Primary: hidden input (stable, atomic)
+    inp = soup.select_one("input#spotValue")
+    if inp and inp.get("value"):
+        return inp["value"].strip()
 
-        # Primary target: hidden input with id="spotValue"
-        price_input = soup.select_one("input#spotValue")
-        if price_input and price_input.get("value"):
-            return price_input["value"].strip()
+    # Fallback: rolling ticker (fragile but works if input vanishes)
+    ticker = soup.select_one("div[class*='rolling_ticker-view__']")
+    if ticker:
+        return parse_rolling_ticker(ticker)
 
-        # Fallback: look for any hidden input whose id contains 'spotValue'
-        for inp in soup.find_all("input", {"type": "hidden"}):
-            if "spotValue" in (inp.get("id") or ""):
-                return inp["value"].strip()
-
-        return "Price element not found (HTML structure may have changed)"
-    except Exception as e:
-        return f"Error fetching data: {str(e)}"
+    return "Price element not found"
 
 def send_telegram_alert(message):
     """Sends a message to the configured Telegram chat."""
